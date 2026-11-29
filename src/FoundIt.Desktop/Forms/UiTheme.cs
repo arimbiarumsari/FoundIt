@@ -7,6 +7,21 @@ internal static class UiTheme
     public static readonly Color Background = Color.FromArgb(244, 247, 252);
     public static readonly Color Text = Color.FromArgb(31, 41, 55);
 
+    // Ikon aplikasi, diambil dari exe (diatur lewat <ApplicationIcon> di csproj).
+    public static readonly Icon? AppIcon = LoadIcon();
+
+    private static Icon? LoadIcon()
+    {
+        try
+        {
+            return Environment.ProcessPath is { } path ? Icon.ExtractAssociatedIcon(path) : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     public static Button Button(string text, bool primary = true) => new()
     {
         Text = text,

@@ -6,7 +6,7 @@ FoundIt membantu mahasiswa dan civitas Fakultas Teknik menemukan kembali barang 
 
 - Windows 10 atau 11 (64-bit)
 - Tidak perlu memasang .NET atau Visual Studio
-- PostgreSQL (opsional). Tanpa PostgreSQL, aplikasi tetap berjalan dengan data sementara yang hilang saat aplikasi ditutup
+- Koneksi internet (aplikasi memakai database PostgreSQL di cloud)
 
 ## 2. Instalasi dan Konfigurasi
 
@@ -28,27 +28,27 @@ appsettings.example.json
 
 ```json
 {
-  "ConnectionString": "",
-  "AdminPassword": "Admin12345"
+  "ConnectionString": "Host=ISI_HOST_CLOUD;Port=5432;Database=ISI_NAMA_DB;Username=ISI_USER;Password=ISI_PASSWORD;SSL Mode=Require;Trust Server Certificate=true;Timeout=30",
+  "AdminPassword": "GANTI_PASSWORD_ADMIN"
 }
 ```
 
 | Kunci | Penjelasan |
 |---|---|
-| `ConnectionString` | Kosongkan untuk data sementara. Isi untuk memakai PostgreSQL (lihat 2.3). |
+| `ConnectionString` | Koneksi ke database PostgreSQL di cloud (wajib, lihat 2.3). |
 | `AdminPassword` | Password untuk akun admin (`admin@foundit.local`). |
 
-### 2.3 Memakai PostgreSQL (opsional)
+### 2.3 Memakai PostgreSQL di Cloud
 
-1. Pasang PostgreSQL dan ingat password user `postgres`.
-2. Isi `ConnectionString`:
+1. Buat database PostgreSQL di Neon atau Supabase (Supabase: pakai alamat *Session pooler*).
+2. Isi `ConnectionString` dengan host, database, user, dan password dari penyedia, contoh:
 
 ```text
-Host=localhost;Port=5432;Database=foundit;Username=postgres;Password=PASSWORDMU
+Host=ep-xxxx.ap-southeast-1.aws.neon.tech;Port=5432;Database=neondb;Username=neondb_owner;Password=PASSWORDMU;SSL Mode=Require;Trust Server Certificate=true;Timeout=30
 ```
 
-3. Jalankan `FoundIt.Desktop.exe`. Database `foundit` beserta tabelnya dibuat otomatis.
-4. Setelah login, bagian atas jendela menampilkan **PostgreSQL**. Jika tertulis *Data sementara*, aplikasi belum memakai database.
+3. Jalankan `FoundIt.Desktop.exe`. Tabel dibuat otomatis saat pertama kali dijalankan.
+4. Setelah login, bagian atas jendela menampilkan **PostgreSQL**. Jika koneksi gagal, aplikasi menampilkan pesan error dan tidak berjalan.
 
 ### 2.4 Menjalankan
 
@@ -64,7 +64,7 @@ Klik dua kali `FoundIt.Desktop.exe`. Jika muncul peringatan Windows SmartScreen,
 
 ### 3.2 Masuk
 
-Isi **Email** dan **Password**, lalu klik **Masuk**. Di bagian atas jendela tampil nama Anda, peran (User/Admin), dan jenis penyimpanan (PostgreSQL atau Data sementara). Klik **Keluar** untuk logout.
+Isi **Email** dan **Password**, lalu klik **Masuk**. Di bagian atas jendela tampil nama Anda, peran (User/Admin), dan jenis penyimpanan (PostgreSQL). Klik **Keluar** untuk logout.
 
 ### 3.3 Mencari barang (tab *Cari Listing*)
 
@@ -91,7 +91,7 @@ Laporan baru berstatus **menunggu review** dan belum tampil di pencarian publik 
 
 ### 3.5 Melihat laporan saya (tab *Laporan Saya*)
 
-1. Buka tab **Laporan Saya**. Klik **Muat ulang** untuk menyegarkan daftar.
+1. Buka tab **Laporan Saya**. Daftar diperbarui otomatis dari database setiap 15 detik selama tidak ada baris yang dipilih. Klik **Muat ulang** untuk menyegarkan seketika. Tombol yang sama juga ada di tab **Cari Listing** dan **Review Admin**.
 2. Klik dua kali sebuah laporan untuk melihat detail dan statusnya. Jika laporan ditolak, alasan penolakan ditampilkan.
 3. Untuk membatalkan laporan, klik **Batalkan laporan** pada jendela detail lalu konfirmasi.
 4. Foto yang Anda unggah ikut tampil di jendela detail.
@@ -167,7 +167,7 @@ curl -X POST http://localhost:5000/api/reports `
 
 Nilai `type` adalah `Lost` atau `Found`. Respons sukses: `201 Created` dengan status `Pending`.
 
-Catatan: pada mode data sementara, ID kategori berubah setiap Web API dijalankan ulang, jadi ambil ulang dari `/api/categories`.
+Catatan: ambil `categoryId` dari `/api/categories`.
 
 # Foto listing (simpan ke file)
 curl http://localhost:5000/api/listings/ID_LISTING/image -o foto.jpg
@@ -176,10 +176,10 @@ curl http://localhost:5000/api/listings/ID_LISTING/image -o foto.jpg
 
 | Masalah | Penyebab dan solusi |
 |---|---|
-| Header menampilkan *Data sementara* padahal sudah mengisi database | `appsettings.json` belum dibuat atau `ConnectionString` kosong. Pastikan file bernama persis `appsettings.json` dan berada satu folder dengan exe. |
-| Gagal terhubung ke PostgreSQL | Pastikan layanan PostgreSQL berjalan, serta host, port, user, dan password pada `ConnectionString` benar. |
+| Muncul pesan *Connection string database belum diatur* | `appsettings.json` belum dibuat atau `ConnectionString` kosong. Pastikan file bernama persis `appsettings.json` dan berada satu folder dengan exe. |
+| Gagal terhubung ke PostgreSQL | Pastikan internet aktif, serta host, port, user, password, dan `SSL Mode=Require` pada `ConnectionString` benar. Di Neon, koneksi pertama bisa lambat karena database sedang bangun; coba lagi. |
 | Admin tidak bisa login | Pastikan `AdminPassword` terisi di `appsettings.json` lalu jalankan ulang aplikasi. Email admin: `admin@foundit.local`. |
-| *Email atau password salah* | Periksa huruf besar/kecil password. Pada data sementara, akun hilang saat aplikasi ditutup dan harus didaftarkan lagi. |
+| *Email atau password salah* | Periksa huruf besar/kecil password. |
 | Registrasi ditolak | Password minimal 8 karakter dengan huruf besar, huruf kecil, dan angka. Email yang sama tidak bisa didaftarkan dua kali. |
 | Laporan tidak muncul di pencarian | Laporan harus disetujui admin terlebih dahulu. |
 | API `400 Bad Request` saat kirim laporan | `categoryId` harus GUID asli dari `/api/categories`; judul 3–120 karakter; deskripsi minimal 10 karakter; tanggal tidak lebih dari besok. |

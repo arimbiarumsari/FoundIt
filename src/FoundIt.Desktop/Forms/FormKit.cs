@@ -21,6 +21,7 @@ internal static class FormKit
     public static void Setup(Form form, string title, int width, int height)
     {
         form.Text = title;
+        form.Icon = UiTheme.AppIcon;
         form.ClientSize = new Size(width, height);
         form.StartPosition = FormStartPosition.CenterParent;
         form.FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -38,6 +39,12 @@ internal static class FormKit
         AutoScroll = true,
         Padding = new Padding(28, 20, 28, 10)
     };
+
+    // Panel dengan AutoScroll tidak menghitung margin/padding bawah elemen terakhir, sehingga
+    // baris paling bawah bisa terpotong saat discroll. Spacer ini memberi ruang kosong di akhir.
+    // Panggil sekali setelah elemen terakhir ditambahkan ke body.
+    public static void EndBody(FlowLayoutPanel body) =>
+        body.Controls.Add(new Panel { Width = 1, Height = 32, Margin = Padding.Empty });
 
     public static FlowLayoutPanel Actions(params Control[] buttons)
     {

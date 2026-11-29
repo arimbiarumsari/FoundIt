@@ -21,7 +21,7 @@ public sealed class FoundItDatabase
         _connectionString = connectionString;
     }
 
-    // Membuat database (kalau belum ada) lalu menjalankan schema.sql.
+    // Server lokal: membuat database kalau belum ada. Server cloud: langsung menjalankan schema.sql.
     public void EnsureCreated()
     {
         Run(() =>
@@ -33,9 +33,13 @@ public sealed class FoundItDatabase
                 throw new InvalidOperationException("Connection string harus memuat Database=...");
             }
 
-            builder.Database = "postgres";
-            using (var server = new NpgsqlConnection(builder.ConnectionString))
+            // CREATE DATABASE hanya dicoba untuk server lokal. Di database cloud (Neon, Supabase, dll.)
+            // database sudah dibuat oleh penyedia dan user biasanya tidak punya izin membuatnya.
+            var isLocalServer = builder.Host is null or "localhost" or "127.0.0.1" or "::1";
+            if (isLocalServer)
             {
+                builder.Database = "postgres";
+                using var server = new NpgsqlConnection(builder.ConnectionString);
                 server.Open();
                 using var check = new NpgsqlCommand("SELECT 1 FROM pg_database WHERE datname = @name", server);
                 check.Parameters.AddWithValue("name", databaseName);
@@ -47,6 +51,7 @@ public sealed class FoundItDatabase
                     create.ExecuteNonQuery();
                 }
             }
+
             var assembly = typeof(FoundItDatabase).Assembly;
             var resourceName = assembly.GetManifestResourceNames()
                 .Single(n => n.EndsWith("schema.sql", StringComparison.OrdinalIgnoreCase));

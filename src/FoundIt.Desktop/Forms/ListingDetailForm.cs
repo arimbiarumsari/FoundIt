@@ -8,7 +8,7 @@ public sealed class ListingDetailForm : Form
 {
     public ListingDetailForm(InMemoryAppStore store, Listing listing)
     {
-        const int width = 460;
+        const int width = 430;
         FormKit.Setup(this, "FoundIt - Detail Listing", 520, 620);
 
         var body = FormKit.Body();
@@ -23,6 +23,7 @@ public sealed class ListingDetailForm : Form
         FormKit.AddRow(body, "Status listing", FormKit.ListingStatusText(listing.Status), width);
         FormKit.AddRow(body, "Dipublikasikan",
             listing.PublishedAtUtc.ToLocalTime().ToString("dd MMM yyyy HH:mm"), width);
+        FormKit.EndBody(body);
 
         var close = UiTheme.Button("Tutup");
         close.Click += (_, _) => Close();

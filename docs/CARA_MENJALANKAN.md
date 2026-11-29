@@ -11,16 +11,16 @@ Pengguna biasa cukup mengunduh exe dari halaman **Releases** dan mengikuti [docs
 
 ## Konfigurasi
 
-Salin `appsettings.example.json` menjadi `appsettings.json` pada project yang akan dijalankan (`src\FoundIt.Desktop` dan/atau `src\FoundIt.WebApi`), lalu isi:
+Salin `appsettings.example.json` menjadi `appsettings.json` pada project yang akan dijalankan (`src\FoundIt.Desktop` dan/atau `src\FoundIt.Web.Api`), lalu isi:
 
 ```json
 {
-  "ConnectionString": "",
-  "AdminPassword": "Admin12345"
+  "ConnectionString": "Host=ISI_HOST_CLOUD;Port=5432;Database=ISI_NAMA_DB;Username=ISI_USER;Password=ISI_PASSWORD;SSL Mode=Require;Trust Server Certificate=true;Timeout=30",
+  "AdminPassword": "GANTI_PASSWORD_ADMIN"
 }
 ```
 
-- `ConnectionString` kosong berarti data sementara di memori (hilang saat aplikasi ditutup).
+- `ConnectionString` wajib diisi dengan database PostgreSQL di cloud. Jika kosong, aplikasi menampilkan error dan berhenti.
 - `AdminPassword` adalah password akun `admin@foundit.local`. Pada build **Debug**, jika kosong, dipakai `Admin12345`. Pada build **Release**, admin hanya dibuat bila `AdminPassword` terisi.
 
 Alternatif tanpa file: environment variable `FOUNDIT_DB` dan `FOUNDIT_ADMIN_PASSWORD`. Urutan pembacaan connection string: environment variable, lalu `appsettings.json`, lalu `%LOCALAPPDATA%\FoundIt\connection.txt`.
@@ -29,23 +29,22 @@ Jangan commit file yang berisi password asli.
 
 ## Menjalankan
 
-Visual Studio: buka `FoundIt.slnx`, klik kanan project (`FoundIt.Desktop` atau `FoundIt.WebApi`) → **Set as Startup Project**, lalu tekan **F5**.
+Visual Studio: buka `FoundIt.slnx`, klik kanan project (`FoundIt.Desktop` atau `FoundIt.Web.Api`) → **Set as Startup Project**, lalu tekan **F5**.
 
 Terminal (di folder yang berisi `FoundIt.slnx`):
 
 ```powershell
 dotnet run --project src\FoundIt.Desktop
-dotnet run --project src\FoundIt.WebApi
+dotnet run --project src\FoundIt.Web.Api
 ```
 
 Web API menampilkan alamatnya di konsol; buka `<alamat>/swagger`.
 
-## Memakai PostgreSQL
+## Memakai PostgreSQL di Cloud
 
-1. Pasang PostgreSQL dan ingat password user `postgres`.
-2. Isi `ConnectionString` di `appsettings.json`:
-   `Host=localhost;Port=5432;Database=foundit;Username=postgres;Password=PASSWORDMU`
-3. Jalankan aplikasi. Database `foundit` dan semua tabelnya (lihat `database\schema.sql`) dibuat otomatis.
+1. Buat database di Neon atau Supabase (untuk Supabase pakai alamat *Session pooler*).
+2. Isi `ConnectionString` di `appsettings.json` dengan kredensialnya, lengkap dengan `SSL Mode=Require`.
+3. Jalankan aplikasi. Semua tabel (lihat `database\schema.sql`) dibuat otomatis.
 4. Jika berhasil, header setelah login menampilkan **PostgreSQL**.
 
 ## Menjalankan test
@@ -60,7 +59,7 @@ Atau di Visual Studio: **Test Explorer** → **Run All Tests**.
 
 ```powershell
 dotnet publish src\FoundIt.Desktop -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish\FoundIt-Desktop
-dotnet publish src\FoundIt.WebApi  -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish\FoundIt-WebApi
+dotnet publish src\FoundIt.Web.Api  -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish\FoundIt-WebApi
 ```
 
 Salin `appsettings.example.json` ke tiap folder hasil publish, lalu zip masing-masing folder untuk diunggah sebagai asset di GitHub Releases.
@@ -70,5 +69,5 @@ Salin `appsettings.example.json` ke tiap folder hasil publish, lalu zip masing-m
 - `src\FoundIt.Api` — domain (User, Admin, Report, Listing, Category) dan `ReportService`
 - `src\FoundIt.Data` — penyimpanan (`InMemoryAppStore`, PostgreSQL, `schema.sql`) dan `PasswordHasher`
 - `src\FoundIt.Desktop` — aplikasi Windows Forms (`Forms\` untuk tampilan)
-- `src\FoundIt.WebApi` — layanan Web API
+- `src\FoundIt.Web.Api` — layanan Web API
 - `tests\FoundIt.Api.Tests` — unit test xUnit

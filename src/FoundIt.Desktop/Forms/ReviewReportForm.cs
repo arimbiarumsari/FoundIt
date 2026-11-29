@@ -8,7 +8,7 @@ public sealed class ReviewReportForm : Form
 {
     private readonly TextBox _reason = new()
     {
-        Width = 460,
+        Width = 430,
         Height = 70,
         Multiline = true,
         PlaceholderText = "Alasan penolakan (wajib diisi kalau laporan ditolak)"
@@ -16,7 +16,7 @@ public sealed class ReviewReportForm : Form
 
     public ReviewReportForm(InMemoryAppStore store, Admin admin, Report report)
     {
-        const int width = 460;
+        const int width = 430;
         FormKit.Setup(this, "FoundIt - Review Laporan", 520, 700);
 
         var categoryName = store.Categories.FirstOrDefault(c => c.Id == report.CategoryId)?.Name ?? "-";
@@ -34,6 +34,7 @@ public sealed class ReviewReportForm : Form
             report.CreatedAtUtc.ToLocalTime().ToString("dd MMM yyyy HH:mm"), width);
         FormKit.AddRow(body, "Alasan penolakan", "", width);
         body.Controls.Add(_reason);
+        FormKit.EndBody(body);
 
         var approve = UiTheme.Button("Setujui");
         var reject = UiTheme.Button("Tolak", false);

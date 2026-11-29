@@ -13,6 +13,7 @@ public sealed class RegisterForm : Form
     {
         _store = store;
         Text = "FoundIt - Registrasi";
+        Icon = UiTheme.AppIcon;
         ClientSize = new Size(470, 470);
         StartPosition = FormStartPosition.CenterParent;
         BackColor = UiTheme.Background;

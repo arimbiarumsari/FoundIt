@@ -10,7 +10,7 @@ public sealed class ReportDetailForm : Form
 {
     public ReportDetailForm(InMemoryAppStore store, Report report)
     {
-        const int width = 460;
+        const int width = 430;
         FormKit.Setup(this, "FoundIt - Detail Laporan", 520, 600);
 
         var categoryName = store.Categories.FirstOrDefault(c => c.Id == report.CategoryId)?.Name ?? "-";
@@ -30,6 +30,7 @@ public sealed class ReportDetailForm : Form
         }
         FormKit.AddRow(body, "Dikirim",
             report.CreatedAtUtc.ToLocalTime().ToString("dd MMM yyyy HH:mm"), width);
+        FormKit.EndBody(body);
 
         var close = UiTheme.Button("Tutup", false);
         close.Click += (_, _) => Close();

@@ -105,7 +105,9 @@ app.Run();
 // ---------- Fungsi bantu ----------
 InMemoryAppStore CreateStore() {
     var connectionString = DatabaseSettings.GetConnectionString();
-    if (connectionString is null) return new InMemoryAppStore();   // data sementara
+    if (connectionString is null)
+        throw new InvalidOperationException(
+            "ConnectionString belum diatur. Isi di appsettings.json atau environment variable FOUNDIT_DB.");
     var database = new FoundItDatabase(connectionString);
     database.EnsureCreated();
     return new InMemoryAppStore(database);

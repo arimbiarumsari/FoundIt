@@ -88,14 +88,31 @@ public sealed class InMemoryAppStore
 
     public User? Login(string email, string password)
     {
-        var user = _users.SingleOrDefault(candidate =>
-            candidate.Email.Equals(email.Trim(), StringComparison.OrdinalIgnoreCase));
+        var user = FindUserByEmail(email);
+
+        // Akun mungkin baru didaftarkan dari perangkat lain. Muat ulang dari database sekali lagi.
+        if (user is null && _database is not null)
+        {
+            try
+            {
+                Reload();
+                user = FindUserByEmail(email);
+            }
+            catch (InvalidOperationException)
+            {
+                // Database tidak terjangkau: lanjut dengan data yang sudah ada di memori.
+            }
+        }
 
         return user is not null && user.Status == UserStatus.Verified &&
                PasswordHasher.Verify(password, user.PasswordHash)
             ? user
             : null;
     }
+
+    private User? FindUserByEmail(string email) =>
+        _users.SingleOrDefault(candidate =>
+            candidate.Email.Equals(email.Trim(), StringComparison.OrdinalIgnoreCase));
 
     public async Task<Report> SubmitReportAsync(
         User user,
@@ -176,35 +193,79 @@ public sealed class InMemoryAppStore
         _database?.UpdateReport(report);
     }
 
-    private void LoadFromDatabase(FoundItDatabase database)
+    // Mengambil ulang seluruh data dari database, supaya perubahan dari perangkat lain
+    // (laporan baru, persetujuan admin, akun baru) ikut terlihat tanpa menutup aplikasi.
+    // Jika database gagal diakses, data di memori tidak diubah dan InvalidOperationException dilempar.
+    public void Reload()
     {
-        _categories.AddRange(database.LoadCategories());
-        if (_categories.Count == 0)
+        if (_database is null) return;
+        ApplySnapshot(FetchSnapshot(_database));
+    }
+
+    // Sama dengan Reload(), tetapi query ke database berjalan di thread lain sehingga UI tidak membeku.
+    // Data di memori baru diganti setelah semuanya selesai dimuat, di thread pemanggil (thread UI).
+    public async Task ReloadAsync(CancellationToken cancellationToken = default)
+    {
+        if (_database is null) return;
+        var database = _database;
+        var snapshot = await Task.Run(() => FetchSnapshot(database), cancellationToken);
+        ApplySnapshot(snapshot);
+    }
+
+    private sealed record Snapshot(
+        List<Category> Categories,
+        List<User> Users,
+        List<Report> Reports,
+        List<Listing> Listings);
+
+    private void LoadFromDatabase(FoundItDatabase database) =>
+        ApplySnapshot(FetchSnapshot(database));
+
+    // Hanya membaca database dan membuat objek baru. Tidak menyentuh list milik store,
+    // jadi aman dijalankan di thread lain.
+    private static Snapshot FetchSnapshot(FoundItDatabase database)
+    {
+        var categories = database.LoadCategories();
+        if (categories.Count == 0)
         {
             foreach (var category in CreateDefaultCategories())
             {
                 database.InsertCategory(category);
-                _categories.Add(category);
+                categories.Add(category);
             }
         }
 
-        _users.AddRange(database.LoadUsers());
-        if (!_users.OfType<Admin>().Any())
+        var users = database.LoadUsers();
+        if (!users.OfType<Admin>().Any())
         {
             var admin = CreateAdmin();
             if (admin is not null)
             {
                 database.InsertUser(admin);
-                _users.Add(admin);
+                users.Add(admin);
             }
         }
 
-        _reports.AddRange(database.LoadReports());
-        foreach (var listing in database.LoadListings(_reports, _categories))
+        var reports = database.LoadReports();
+        var listings = database.LoadListings(reports, categories);
+        foreach (var listing in listings)
         {
             listing.Category.AddListing(listing);
-            _listings.Add(listing);
         }
+
+        return new Snapshot(categories, users, reports, listings);
+    }
+
+    private void ApplySnapshot(Snapshot snapshot)
+    {
+        _categories.Clear();
+        _categories.AddRange(snapshot.Categories);
+        _users.Clear();
+        _users.AddRange(snapshot.Users);
+        _reports.Clear();
+        _reports.AddRange(snapshot.Reports);
+        _listings.Clear();
+        _listings.AddRange(snapshot.Listings);
     }
 
     private static List<Category> CreateDefaultCategories() =>

@@ -12,6 +12,7 @@ public sealed class LoginForm : Form
     {
         _store = store;
         Text = "FoundIt - Login";
+        Icon = UiTheme.AppIcon;
         ClientSize = new Size(900, 560);
         MinimumSize = new Size(760, 500);
         StartPosition = FormStartPosition.CenterScreen;

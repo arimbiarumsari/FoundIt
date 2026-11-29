@@ -27,6 +27,11 @@ public sealed class MainForm : Form
     private readonly ComboBox _category = new() { Width = 360, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly ComboBox _type = new() { Width = 360, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly DateTimePicker _incidentDate = new() { Width = 360, MaxDate = DateTime.Today.AddDays(1) };
+    // Pembaruan otomatis dari database cloud. Hanya berjalan kalau pengguna sedang tidak
+    // memilih baris, tidak sedang menulis alasan penolakan, dan tidak ada dialog yang terbuka.
+    private readonly System.Windows.Forms.Timer _autoRefreshTimer = new() { Interval = 15000 };
+    private bool _autoRefreshing;
+    private bool _userPickedRow;   // true kalau pengguna sendiri yang mengklik/menavigasi baris tabel
     private readonly TextBox _rejectionReason = new() { Width = 300, PlaceholderText = "Alasan penolakan" };
 
     public MainForm(InMemoryAppStore store, User currentUser)
@@ -34,6 +39,7 @@ public sealed class MainForm : Form
         _store = store;
         _currentUser = currentUser;
         Text = "FoundIt - Aplikasi Lost & Found";
+        Icon = UiTheme.AppIcon;
         WindowState = FormWindowState.Maximized;
         MinimumSize = new Size(1050, 680);
         BackColor = UiTheme.Background;
@@ -53,6 +59,10 @@ public sealed class MainForm : Form
             tabs.TabPages.Add(BuildAdminTab(admin));
         }
 
+        WatchUserSelection(_listingGrid);
+        WatchUserSelection(_myReportsGrid);
+        WatchUserSelection(_pendingGrid);
+
         _listingGrid.CellDoubleClick += (_, e) => OpenListingDetail(e.RowIndex);
         _myReportsGrid.CellDoubleClick += (_, e) => OpenReportDetail(e.RowIndex);
         _pendingGrid.CellDoubleClick += (_, e) => OpenReview(e.RowIndex);
@@ -60,6 +70,63 @@ public sealed class MainForm : Form
         Controls.Add(tabs);
         Controls.Add(header);
         RefreshAllData();
+
+        _autoRefreshTimer.Tick += AutoRefresh_Tick;
+        _autoRefreshTimer.Start();
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        _autoRefreshTimer.Stop();
+        _autoRefreshTimer.Dispose();
+        base.OnFormClosed(e);
+    }
+
+    // DataGridView otomatis memilih baris pertama saat pertama kali tampil atau saat tab dibuka,
+    // jadi SelectedRows tidak bisa dipakai untuk mendeteksi pengguna. Yang dilacak di sini
+    // adalah klik atau tombol navigasi dari pengguna sendiri.
+    private void WatchUserSelection(DataGridView grid)
+    {
+        grid.CellMouseDown += (_, e) =>
+        {
+            if (e.RowIndex >= 0) _userPickedRow = true;
+        };
+        grid.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode is Keys.Up or Keys.Down or Keys.PageUp or Keys.PageDown or Keys.Home or Keys.End)
+            {
+                _userPickedRow = true;
+            }
+        };
+    }
+
+    private bool IsUserBusy() =>
+        OwnedForms.Length > 0 ||
+        _userPickedRow ||
+        _rejectionReason.Text.Length > 0;
+
+    private async void AutoRefresh_Tick(object? sender, EventArgs e)
+    {
+        if (_autoRefreshing || !_store.UsesDatabase || IsUserBusy()) return;
+
+        _autoRefreshing = true;
+        try
+        {
+            await _store.ReloadAsync();
+
+            // Pengguna bisa saja mulai memilih baris selama data diunduh. Kalau begitu,
+            // tabel tidak disentuh dan baru diperbarui pada putaran berikutnya.
+            if (IsDisposed || IsUserBusy()) return;
+            RefreshAllData();
+        }
+        catch (InvalidOperationException)
+        {
+            // Koneksi sedang bermasalah: diam saja dan coba lagi pada putaran berikutnya.
+        }
+        finally
+        {
+            _autoRefreshing = false;
+        }
     }
 
     private Control BuildHeader()
@@ -129,8 +196,11 @@ public sealed class MainForm : Form
         {
             if (eventArgs.KeyCode == Keys.Enter) RefreshListings();
         };
+        var reloadListings = UiTheme.Button("Muat ulang", false);
+        reloadListings.Click += (_, _) => ReloadFromServer();
         top.Controls.Add(_search);
         top.Controls.Add(searchButton);
+        top.Controls.Add(reloadListings);
         page.Controls.Add(_listingGrid);
         page.Controls.Add(top);
         return page;
@@ -198,7 +268,7 @@ public sealed class MainForm : Form
         var page = NewPage("Laporan Saya");
         var refresh = UiTheme.Button("Muat ulang", false);
         refresh.Dock = DockStyle.Top;
-        refresh.Click += (_, _) => RefreshMyReports();
+        refresh.Click += (_, _) => ReloadFromServer();
         page.Controls.Add(_myReportsGrid);
         page.Controls.Add(refresh);
         return page;
@@ -220,8 +290,12 @@ public sealed class MainForm : Form
         actions.Controls.Add(approve);
         actions.Controls.Add(_rejectionReason);
         actions.Controls.Add(reject);
+        var reloadPending = UiTheme.Button("Muat ulang", false);
+        reloadPending.Dock = DockStyle.Top;
+        reloadPending.Click += (_, _) => ReloadFromServer();
         page.Controls.Add(_pendingGrid);
         page.Controls.Add(actions);
+        page.Controls.Add(reloadPending);
         return page;
     }
 
@@ -320,8 +394,32 @@ public sealed class MainForm : Form
         RefreshAllData();
     }
 
+    // Ambil data terbaru dari database cloud, lalu tampilkan ulang semua tabel.
+    private void ReloadFromServer()
+    {
+        var previousCursor = Cursor.Current;
+        Cursor.Current = Cursors.WaitCursor;
+        try
+        {
+            _store.Reload();
+        }
+        catch (InvalidOperationException exception)
+        {
+            MessageBox.Show(exception.Message, "Gagal memuat ulang",
+                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        finally
+        {
+            Cursor.Current = previousCursor;
+        }
+
+        RefreshAllData();
+    }
+
     private void RefreshAllData()
     {
+        _userPickedRow = false;
         RefreshListings();
         RefreshMyReports();
         RefreshPendingReports();
@@ -341,6 +439,7 @@ public sealed class MainForm : Form
             Status = listing.Status
         }).ToList();
         HideIdColumn(_listingGrid);
+        ClearGridSelection(_listingGrid);
     }
 
     private void RefreshMyReports()
@@ -356,6 +455,7 @@ public sealed class MainForm : Form
             Alasan = report.RejectionReason
         }).ToList();
         HideIdColumn(_myReportsGrid);
+        ClearGridSelection(_myReportsGrid);
     }
 
     private void RefreshPendingReports()
@@ -372,6 +472,7 @@ public sealed class MainForm : Form
             Tanggal = report.IncidentDate
         }).ToList();
         HideIdColumn(_pendingGrid);
+        ClearGridSelection(_pendingGrid);
     }
 
     private static TabPage NewPage(string title) => new(title)
@@ -390,6 +491,14 @@ public sealed class MainForm : Form
             Margin = new Padding(0, 8, 0, 5)
         });
         form.Controls.Add(input);
+    }
+
+    // DataGridView otomatis memilih baris pertama setelah diisi. Dikosongkan agar baris hanya
+    // terpilih kalau pengguna memang mengkliknya.
+    private static void ClearGridSelection(DataGridView grid)
+    {
+        grid.CurrentCell = null;
+        grid.ClearSelection();
     }
 
     private static void HideIdColumn(DataGridView grid)

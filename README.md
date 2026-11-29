@@ -18,7 +18,8 @@ Aplikasi *Lost & Found* untuk mencari dan melaporkan barang hilang atau ditemuka
 - Mengirim laporan barang hilang atau ditemukan
 - Melihat, membuka detail, dan membatalkan laporan milik sendiri
 - Panel admin: menyetujui atau menolak laporan (dengan alasan), mengubah status dan menghapus listing
-- Penyimpanan ke **PostgreSQL** (opsional). Tanpa database, aplikasi memakai data sementara di memori
+- Sinkronisasi antar perangkat: data otomatis diperbarui dari database cloud setiap 15 detik (ditunda saat pengguna sedang memilih baris atau membuka dialog), dan tombol **Muat ulang** mengambil data terbaru secara manual
+- Penyimpanan ke **PostgreSQL di cloud** (bukan database lokal). Aplikasi tidak berjalan tanpa koneksi database
 - Unggah foto barang (JPG/PNG, opsional) saat mengirim laporan. Foto otomatis diperkecil dan disimpan di database
 - Nama pelapor tampil di tabel dan detail listing; foto tampil di detail listing, detail laporan, dan jendela review admin
 
@@ -49,28 +50,30 @@ Semua pengaturan ada di `appsettings.json` di samping exe:
 
 ```json
 {
-  "ConnectionString": "",
-  "AdminPassword": "Admin12345"
+  "ConnectionString": "Host=ISI_HOST_CLOUD;Port=5432;Database=ISI_NAMA_DB;Username=ISI_USER;Password=ISI_PASSWORD;SSL Mode=Require;Trust Server Certificate=true;Timeout=30",
+  "AdminPassword": "GANTI_PASSWORD_ADMIN"
 }
 ```
 
 | Kunci | Fungsi |
 |---|---|
-| `ConnectionString` | Koneksi PostgreSQL, misalnya `Host=localhost;Port=5432;Database=foundit;Username=postgres;Password=PASSWORDMU`. **Kosongkan** untuk memakai data sementara (hilang saat aplikasi ditutup). |
+| `ConnectionString` | Koneksi ke PostgreSQL di cloud (wajib). Aplikasi berhenti dengan pesan error jika kosong atau database tidak bisa dihubungi. |
 | `AdminPassword` | Password akun admin. Email admin selalu `admin@foundit.local`. |
 
 Alternatifnya, pengaturan dapat diberikan lewat environment variable `FOUNDIT_DB` dan `FOUNDIT_ADMIN_PASSWORD`.
 
-### Menyiapkan PostgreSQL
+### Menyiapkan PostgreSQL di Cloud
 
-1. Pasang PostgreSQL dan catat password user `postgres`.
-2. Isi `ConnectionString` di `appsettings.json`. Database `foundit` dan seluruh tabelnya dibuat otomatis saat aplikasi pertama kali dijalankan.
-3. Setelah login, header aplikasi menampilkan **PostgreSQL**. Jika tertulis *Data sementara*, koneksi belum terpakai.
+1. Buat database PostgreSQL gratis di penyedia cloud, misalnya [Neon](https://neon.tech) atau [Supabase](https://supabase.com).
+   - Supabase: pakai alamat **Session pooler** (bukan Direct connection yang hanya IPv6).
+2. Salin kredensial (host, database, user, password) ke `ConnectionString` dengan format Npgsql di atas. `SSL Mode=Require` wajib untuk database cloud.
+3. Jalankan aplikasi. Seluruh tabel dibuat otomatis dari `schema.sql` saat pertama kali dijalankan (database cloud tidak perlu dibuat manual lewat aplikasi).
+4. Setelah login, header aplikasi menampilkan **PostgreSQL**.
 
 Skema tabel tersedia di [`database/schema.sql`](database/schema.sql) sebagai referensi.
-Jika Anda sudah memakai database FoundIt versi sebelumnya, kolom foto (`image_data`) ditambahkan otomatis saat aplikasi dijalankan. Data lama tidak hilang.
+Jika database sudah berisi skema FoundIt versi sebelumnya, kolom foto (`image_data`) ditambahkan otomatis. Data lama tidak hilang.
 
-> Akun demo (`AdminPassword` di atas) hanya untuk keperluan penilaian. Jangan memakai password asli di repositori publik.
+> Jangan commit `appsettings.json` yang berisi password asli ke repositori publik. Ganti password database setelah penilaian selesai.
 
 ## Web API
 
@@ -101,7 +104,7 @@ curl -X POST http://localhost:5000/api/auth/register -H "Content-Type: applicati
      -d '{"name":"Budi","email":"budi@example.com","password":"Passw0rd1"}'
 ```
 
-Contoh lengkap (termasuk kirim laporan) ada di [`src/FoundIt.WebApi/FoundIt.WebApi.http`](src/FoundIt.WebApi/FoundIt.WebApi.http).
+Contoh lengkap (termasuk kirim laporan) ada di [`src/FoundIt.Web.Api/FoundIt.WebApi.http`](src/FoundIt.Web.Api/FoundIt.WebApi.http).
 
 ## Class Diagram
 
@@ -131,14 +134,13 @@ FoundIt/
 │   ├── FoundIt.Api/        Domain (User, Admin, Report, Listing, Category) dan ReportService
 │   ├── FoundIt.Data/       Penyimpanan: InMemoryAppStore, PostgreSQL, PasswordHasher, schema.sql
 │   ├── FoundIt.Desktop/    Aplikasi Windows Forms
-│   └── FoundIt.WebApi/     Layanan Web API (ASP.NET Core minimal API)
+│   └── FoundIt.Web.Api/    Layanan Web API (ASP.NET Core minimal API)
 ├── tests/
 │   └── FoundIt.Api.Tests/  Unit test xUnit
 ├── database/schema.sql     Skema PostgreSQL (referensi)
 ├── docs/
 │   ├── PANDUAN_PENGGUNA.md
-│   └── LAPORAN_PENGUJIAN.md
-├── CARA_MENJALANKAN.md     Panduan build dari source (untuk developer)
+│   └── CARA_MENJALANKAN.md
 └── README.md
 ```
 
@@ -150,21 +152,22 @@ Kebutuhan: Windows 10/11 dan .NET 10 SDK.
 dotnet build
 dotnet test
 dotnet run --project src\FoundIt.Desktop
-dotnet run --project src\FoundIt.WebApi
+dotnet run --project src\FoundIt.Web.Api
 ```
 
 Membuat exe siap pakai:
 
 ```powershell
 dotnet publish src\FoundIt.Desktop -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish\FoundIt-Desktop
-dotnet publish src\FoundIt.WebApi  -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish\FoundIt-WebApi
+dotnet publish src\FoundIt.Web.Api  -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish\FoundIt-WebApi
 ```
 
-Detail lebih lanjut ada di [CARA_MENJALANKAN.md](CARA_MENJALANKAN.md).
+Detail lebih lanjut ada di [docs/CARA_MENJALANKAN.md](docs/CARA_MENJALANKAN.md).
 
 ## Keterbatasan yang Diketahui
 
-- Data dimuat ke memori saat aplikasi dimulai. Jika Desktop dan Web API berjalan bersamaan pada database yang sama, perubahan di salah satunya tidak otomatis muncul di yang lain sebelum dijalankan ulang.
+- Aplikasi Desktop menyimpan salinan data di memori dan menyegarkannya dari database cloud setiap 15 detik atau lewat tombol **Muat ulang**. Pembaruan otomatis ditunda selama ada baris yang dipilih, alasan penolakan sedang diisi, atau dialog terbuka, sehingga perubahan dari perangkat lain bisa tertunda sampai pengguna menekan **Muat ulang**.
+- Web API belum menyegarkan data otomatis. Data hanya dimuat saat API dijalankan, jadi perubahan dari Desktop baru terlihat di API setelah API dijalankan ulang.
 - Web API memakai HTTP Basic Auth sederhana (cocok untuk demo, belum memakai token/JWT).
 - Satu laporan hanya dapat memiliki satu foto (maksimal 2 MB setelah diperkecil), disimpan langsung di database.
 - Nama pelapor terlihat oleh semua pengguna yang membuka listing.

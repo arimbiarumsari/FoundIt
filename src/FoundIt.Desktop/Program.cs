@@ -9,21 +9,30 @@ internal static class Program
     private static void Main()
     {
         ApplicationConfiguration.Initialize();
-        Application.Run(new LoginForm(CreateStore()));
+
+        var store = CreateStore();
+        if (store is null)
+        {
+            return;
+        }
+
+        Application.Run(new LoginForm(store));
     }
 
-    // Pakai PostgreSQL kalau connection string tersedia dan database bisa dihubungi.
-    // Kalau tidak, aplikasi tetap jalan dengan data sementara di memori.
-    private static InMemoryAppStore CreateStore()
+    // Aplikasi wajib memakai database PostgreSQL di server (cloud).
+    // Kalau connection string kosong atau database tidak bisa dihubungi, aplikasi berhenti
+    // dengan pesan jelas dan tidak diam-diam memakai data sementara di memori.
+    private static InMemoryAppStore? CreateStore()
     {
         var connectionString = DatabaseSettings.GetConnectionString();
         if (connectionString is null)
         {
             MessageBox.Show(
-                "Koneksi PostgreSQL belum diatur, jadi aplikasi memakai data sementara.\n\n" +
-                "Isi connection string di:\n" + DatabaseSettings.ConfigPath,
-                "FoundIt", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return new InMemoryAppStore();
+                "Connection string database belum diatur.\n\n" +
+                "Isi ConnectionString di appsettings.json (satu folder dengan FoundIt.Desktop.exe), " +
+                "atau set environment variable FOUNDIT_DB.",
+                "FoundIt", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return null;
         }
 
         try
@@ -35,10 +44,11 @@ internal static class Program
         catch (Exception exception)
         {
             MessageBox.Show(
-                "Tidak bisa terhubung ke PostgreSQL, jadi aplikasi memakai data sementara.\n\n" +
+                "Tidak bisa terhubung ke database PostgreSQL.\n" +
+                "Periksa koneksi internet dan ConnectionString di appsettings.json.\n\n" +
                 exception.Message,
-                "FoundIt", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            return new InMemoryAppStore();
+                "FoundIt", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return null;
         }
     }
 }
