@@ -34,8 +34,8 @@ Aplikasi *Lost & Found* untuk mencari dan melaporkan barang hilang atau ditemuka
 Tidak perlu memasang Visual Studio atau .NET.
 
 1. Buka halaman **[Releases](../../releases)** repositori ini dan unduh:
-   - `FoundIt-Desktop-v1.0.0-win-x64.zip`
-   - `FoundIt-WebApi-v1.0.0-win-x64.zip` (opsional, jika ingin memakai API)
+   - `FoundIt-Desktop-v1.1.0-win-x64.zip`
+   - `FoundIt-WebApi-v1.1.0-win-x64.zip` (opsional, jika ingin memakai API)
 2. Ekstrak zip.
 3. Di folder hasil ekstrak, salin `appsettings.example.json` menjadi `appsettings.json`, lalu isi (lihat bagian Konfigurasi).
 4. Jalankan `FoundIt.Desktop.exe`.
