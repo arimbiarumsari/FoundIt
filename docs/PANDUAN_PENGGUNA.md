@@ -12,7 +12,7 @@ FoundIt membantu mahasiswa dan civitas Fakultas Teknik menemukan kembali barang 
 
 ### 2.1 Unduh
 
-Unduh `FoundIt-Desktop-v1.0.0-win-x64.zip` dari halaman **Releases** di GitHub, lalu ekstrak ke folder mana pun.
+Unduh `FoundIt-Desktop-v1.1.0-win-x64.zip` dari halaman **Releases** di GitHub, lalu ekstrak ke folder mana pun.
 
 Isi folder:
 
@@ -124,7 +124,7 @@ Web API adalah layanan tambahan agar data FoundIt dapat diakses dari aplikasi at
 
 ### 5.1 Menjalankan
 
-1. Unduh dan ekstrak `FoundIt-WebApi-v1.0.0-win-x64.zip`.
+1. Unduh dan ekstrak `FoundIt-WebApi-v1.1.0-win-x64.zip`.
 2. Buat `appsettings.json` dari `appsettings.example.json` (sama seperti 2.2). Gunakan `ConnectionString` yang sama dengan aplikasi Desktop jika ingin berbagi database.
 3. Jalankan `FoundIt.WebApi.exe`. Konsol menampilkan alamat layanan (biasanya `http://localhost:5000`). Biarkan jendela konsol tetap terbuka.
 4. Buka `http://localhost:5000/swagger` di browser.
