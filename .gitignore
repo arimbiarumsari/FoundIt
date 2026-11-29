@@ -12,6 +12,8 @@ publish/
 *.zip
 
 # Rahasia lokal
+src/FoundIt.Desktop/appsettings.json
+src/FoundIt.Web.Api/appsettings.json
 appsettings.Development.json
 appsettings.Local.json
 connection.txt
