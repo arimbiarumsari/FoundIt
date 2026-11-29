@@ -73,8 +73,6 @@ Alternatifnya, pengaturan dapat diberikan lewat environment variable `FOUNDIT_DB
 Skema tabel tersedia di [`database/schema.sql`](database/schema.sql) sebagai referensi.
 Jika database sudah berisi skema FoundIt versi sebelumnya, kolom foto (`image_data`) ditambahkan otomatis. Data lama tidak hilang.
 
-> Jangan commit `appsettings.json` yang berisi password asli ke repositori publik. Ganti password database setelah penilaian selesai.
-
 ## Web API
 
 Jalankan `FoundIt.WebApi.exe`, lalu buka **http://localhost:5000/swagger**.
