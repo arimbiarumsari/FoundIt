@@ -104,24 +104,71 @@ curl -X POST http://localhost:5000/api/auth/register -H "Content-Type: applicati
 
 Contoh lengkap (termasuk kirim laporan) ada di [`src/FoundIt.Web.Api/FoundIt.WebApi.http`](src/FoundIt.Web.Api/FoundIt.WebApi.http).
 
+## Use Case Diagram
+
+![Use Case Diagram FoundIt](docs/diagram/UseCase_FoundIt.png)
+
+Versi vektor: [`UseCase_FoundIt.svg`](docs/diagram/UseCase_FoundIt.svg)
+
+| Aktor | Use case |
+|---|---|
+| **User** | Registrasi akun, login, mencari listing barang, melihat detail listing, mengirim laporan (unggah foto bersifat opsional), melihat laporan saya, melihat detail laporan, membatalkan laporan (hanya yang berstatus Pending) |
+| **Admin** | Meninjau laporan pending (menyetujui, atau menolak dengan alasan), mengelola listing (mengubah status atau menghapus) |
+
+- Admin mewarisi semua use case User (generalisasi, sesuai `Admin : User` di kode).
+- Semua use case selain registrasi dan login mewajibkan pengguna sudah login.
+- Menyetujui laporan membuat listing yang tampil di pencarian.
+
+## ERD
+
+![ERD FoundIt](docs/diagram/ERD_FoundIt.png)
+
+Versi vektor: [`ERD_FoundIt.svg`](docs/diagram/ERD_FoundIt.svg). Skema lengkapnya ada di [`database/schema.sql`](database/schema.sql).
+
+| Relasi | Kardinalitas | Kolom penghubung |
+|---|---|---|
+| users mengirim reports | 1 : 0..N | `reports.user_id` |
+| users meninjau reports | 0..1 : 0..N (opsional) | `reports.reviewed_by` |
+| categories mengelompokkan reports | 1 : 0..N | `reports.category_id` |
+| categories mengelompokkan listings | 1 : 0..N | `listings.category_id` |
+| reports dipublikasikan sebagai listings | 1 : 0..1 | `listings.report_id` (UNIQUE) |
+
+- Admin tidak punya tabel sendiri. Admin disimpan di `users` dengan `role = 'Admin'`, sama seperti `Admin : User` di kode.
+- `reviewed_by` boleh kosong karena laporan Pending belum ditinjau admin.
+- Listing baru dibuat setelah laporan disetujui, dan satu laporan hanya punya satu listing.
+
 ## Class Diagram
 
-<img width="520" height="2560" alt="Class diagram FoundIt" src="https://github.com/user-attachments/assets/0c820ad1-2638-4829-9815-7c88a1b70f51" />
+Class diagram dibagi dua supaya terbaca: domain, serta layanan dan penyimpanan.
 
-Relasi yang diimplementasikan pada `FoundIt.Api/Domain`:
+### Domain
 
-```text
-User 1 -------- 0..* Report
-Report 1 ------ 0..1 Listing
-Category 1 ---- 0..* Listing
-Admin --------- verifies User and Report
-```
+![Class Diagram Domain FoundIt](docs/diagram/ClassDiagram_Domain_FoundIt.png)
 
-- `User` dapat mengirim laporan dan mencari listing
-- `Admin` adalah user dengan role administrator yang memverifikasi laporan dan mengelola listing
-- `Report` memiliki operasi update, pembatalan, persetujuan, dan penolakan
-- `Listing` adalah publikasi dari report yang sudah disetujui
-- `Category` memiliki kumpulan listing
+Versi vektor: [`ClassDiagram_Domain_FoundIt.svg`](docs/diagram/ClassDiagram_Domain_FoundIt.svg)
+
+| Relasi | Keterangan |
+|---|---|
+| `User` 1 — 0..* `Report` | User mengirim laporan |
+| `Report` 1 — 0..1 `Listing` | Listing adalah publikasi dari laporan yang disetujui |
+| `Category` 1 — 0..* `Listing` | Kategori mengelompokkan listing (agregasi) |
+| `Admin` mewarisi `User` | Admin memakai identitas dan password user, dengan role Admin |
+| `Admin` bergantung pada `Report` dan `Listing` | Admin menyetujui atau menolak laporan dan membuat listing lewat `VerifyReport` |
+
+- `User` menyediakan `UpdateListing` dan `DeleteListing` sebagai method `virtual` (user biasa hanya boleh mengelola listing miliknya). `Admin` meng-`override` keduanya (admin boleh mengelola semua listing).
+- `Report` menjaga statusnya sendiri: hanya laporan Pending yang dapat diubah, dibatalkan, disetujui, atau ditolak.
+- `Listing` hanya mewakili publikasi. Detail barang (judul, lokasi, foto) tetap berada di `Report`.
+
+### Layanan, Repository, dan Penyimpanan
+
+![Class Diagram Layanan FoundIt](docs/diagram/ClassDiagram_Layanan_FoundIt.png)
+
+Versi vektor: [`ClassDiagram_Layanan_FoundIt.svg`](docs/diagram/ClassDiagram_Layanan_FoundIt.svg)
+
+- `IReportRepository` adalah abstraksi penyimpanan laporan dengan dua implementasi: `InMemoryReportRepository` dan `PostgresReportRepository`.
+- `ReportService` menerima `IReportRepository` lewat constructor (dependency injection), jadi tidak bergantung pada database tertentu.
+- `InMemoryAppStore` menyimpan salinan data di memori, memiliki `ReportService`, dan membaca atau menulis ke `FoundItDatabase` (PostgreSQL cloud).
+- `PasswordHasher` menangani hash dan verifikasi password (PBKDF2).
 
 ## Struktur Repositori
 
@@ -138,10 +185,10 @@ FoundIt/
 ├── database/schema.sql     Skema PostgreSQL (referensi)
 ├── docs/
 │   ├── PANDUAN_PENGGUNA.md
-│   └── CARA_MENJALANKAN.md
+│   ├── CARA_MENJALANKAN.md
+│   └── diagram/            ERD, Use Case Diagram, dan Class Diagram (PNG dan SVG)
 └── README.md
 ```
-
 ## Build dari Source
 
 Kebutuhan: Windows 10/11 dan .NET 10 SDK.
