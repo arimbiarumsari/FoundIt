@@ -19,6 +19,11 @@ public sealed class ManageListingForm : Form
         _admin = admin;
         FormKit.Setup(this, "FoundIt - Kelola Listing", 900, 520);
 
+        _status.FormattingEnabled = true;
+        _status.Format += (_, e) =>
+        {
+            if (e.ListItem is ListingStatus status) e.Value = FormKit.ListingStatusText(status);
+        };
         _status.DataSource = new[] { ListingStatus.Active, ListingStatus.Resolved, ListingStatus.Archived };
 
         var heading = new Label

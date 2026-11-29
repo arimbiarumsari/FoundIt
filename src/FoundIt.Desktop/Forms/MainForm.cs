@@ -219,6 +219,11 @@ public sealed class MainForm : Form
         };
         form.Controls.Add(UiTheme.Heading("Laporkan barang"));
 
+        _type.FormattingEnabled = true;
+        _type.Format += (_, e) =>
+        {
+            if (e.ListItem is ReportType type) e.Value = FormKit.TypeText(type);
+        };
         _type.DataSource = Enum.GetValues<ReportType>();
         _category.DataSource = _store.Categories.ToList();
         _category.DisplayMember = nameof(Category.Name);
@@ -430,13 +435,13 @@ public sealed class MainForm : Form
         _listingGrid.DataSource = _store.SearchListings(_search.Text).Select(listing => new
         {
             listing.Id,
-            Jenis = listing.Report.Type,
+            Jenis = FormKit.TypeText(listing.Report.Type),
             Pelapor = _store.GetUserName(listing.Report.UserId),
-            listing.Title,
+            Judul = listing.Title,
             Kategori = listing.Category.Name,
-            listing.Location,
+            Lokasi = listing.Location,
             Tanggal = listing.IncidentDate,
-            Status = listing.Status
+            Status = FormKit.ListingStatusText(listing.Status)
         }).ToList();
         HideIdColumn(_listingGrid);
         ClearGridSelection(_listingGrid);
@@ -447,11 +452,11 @@ public sealed class MainForm : Form
         _myReportsGrid.DataSource = _store.GetReportsFor(_currentUser).Select(report => new
         {
             report.Id,
-            Jenis = report.Type,
-            report.Title,
-            report.Location,
+            Jenis = FormKit.TypeText(report.Type),
+            Judul = report.Title,
+            Lokasi = report.Location,
             Tanggal = report.IncidentDate,
-            Status = report.Status,
+            Status = FormKit.ReportStatusText(report.Status),
             Alasan = report.RejectionReason
         }).ToList();
         HideIdColumn(_myReportsGrid);
@@ -464,11 +469,11 @@ public sealed class MainForm : Form
         _pendingGrid.DataSource = _store.GetPendingReports().Select(report => new
         {
             report.Id,
-            Jenis = report.Type,
-            Pelapor = _store.GetUserName(report.UserId),  
-            report.Title,
-            report.Description,
-            report.Location,
+            Jenis = FormKit.TypeText(report.Type),
+            Pelapor = _store.GetUserName(report.UserId),
+            Judul = report.Title,
+            Deskripsi = report.Description,
+            Lokasi = report.Location,
             Tanggal = report.IncidentDate
         }).ToList();
         HideIdColumn(_pendingGrid);
